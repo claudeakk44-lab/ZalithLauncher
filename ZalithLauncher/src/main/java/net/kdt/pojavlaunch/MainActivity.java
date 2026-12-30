@@ -23,6 +23,7 @@ import android.view.InputDevice;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.ViewTreeObserver;
 import android.view.Window;
 import android.view.WindowManager;
@@ -82,6 +83,7 @@ import net.kdt.pojavlaunch.customcontrols.ControlLayout;
 import net.kdt.pojavlaunch.customcontrols.CustomControls;
 import net.kdt.pojavlaunch.customcontrols.EditorExitable;
 import net.kdt.pojavlaunch.customcontrols.keyboard.LwjglCharSender;
+import net.kdt.pojavlaunch.customcontrols.keyboard.GameKeyboardView;
 import net.kdt.pojavlaunch.customcontrols.keyboard.TouchCharInput;
 import net.kdt.pojavlaunch.customcontrols.mouse.GyroControl;
 import net.kdt.pojavlaunch.prefs.LauncherPreferences;
@@ -102,6 +104,7 @@ public class MainActivity extends BaseActivity implements ControlButtonMenuListe
     @SuppressLint("StaticFieldLeak")
     private static ActivityGameBinding binding = null;
     public static TouchCharInput touchCharInput;
+    private static GameKeyboardView gameKeyboard;
     private GameMenuViewWrapper mGameMenuWrapper;
     private GyroControl mGyroControl;
     private KeyboardDialog keyboardDialog;
@@ -186,6 +189,9 @@ public class MainActivity extends BaseActivity implements ControlButtonMenuListe
             // FIXME: is it safe for multi thread?
             GLOBAL_CLIPBOARD = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
             binding.mainTouchCharInput.setCharacterSender(new LwjglCharSender());
+            gameKeyboard = new GameKeyboardView(this);
+            gameKeyboard.setCharacterSender(new LwjglCharSender());
+            ((ViewGroup) binding.mainControlLayout.getParent()).addView(gameKeyboard);
 
             Logging.i("RdrDebug","__P_renderer=" + minecraftVersion.getRenderer());
             Renderers.INSTANCE.setCurrentRenderer(this, minecraftVersion.getRenderer(), false);
@@ -402,6 +408,11 @@ public class MainActivity extends BaseActivity implements ControlButtonMenuListe
             }
             return super.dispatchKeyEvent(event);
         }
+        // Кнопка «Назад» сначала закрывает игровую клавиатуру
+        if(event.getKeyCode() == KeyEvent.KEYCODE_BACK && gameKeyboard != null && gameKeyboard.isOpen()) {
+            if(event.getAction() == KeyEvent.ACTION_UP) gameKeyboard.hide();
+            return true;
+        }
         boolean handleEvent;
         if(!(handleEvent = binding.mainGameRenderView.processKeyEvent(event))) {
             if (event.getKeyCode() == KeyEvent.KEYCODE_BACK && !binding.mainTouchCharInput.isEnabled()) {
@@ -414,7 +425,7 @@ public class MainActivity extends BaseActivity implements ControlButtonMenuListe
     }
 
     public static void switchKeyboardState() {
-        if (binding != null) binding.mainTouchCharInput.switchKeyboardState();
+        if (gameKeyboard != null) gameKeyboard.toggle();
     }
 
     private static void setUri(Context context, String input) {
